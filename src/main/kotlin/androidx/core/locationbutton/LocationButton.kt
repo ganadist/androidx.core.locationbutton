@@ -25,13 +25,14 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.PixelFormat
-import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.LocaleList
 import android.util.AttributeSet
-import android.util.Log
+import android.view.Display
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContracts
@@ -137,6 +138,30 @@ constructor(
             }
         }
 
+    /**
+     * Sets the [LocaleList] that should be used by the button.
+     *
+     * This controls the localized string resolution of the button. If empty, the button will
+     * fallback to using the host [Context]'s configuration locales.
+     */
+    public var locales: LocaleList = LocaleList.getEmptyLocaleList()
+        set(value) {
+            field = value
+            remoteDelegate?.changeConfiguration(effectiveConfiguration)
+            syncLocalButton()
+        }
+
+    internal val effectiveConfiguration: Configuration
+        get() {
+            val currentLocales = locales
+            if (currentLocales.isEmpty) {
+                return context.resources.configuration
+            }
+            val config = Configuration(context.resources.configuration)
+            config.setLocales(currentLocales)
+            return config
+        }
+
     /** Once initialized, can't add more views. */
     private var initialized = false
 
@@ -144,8 +169,8 @@ constructor(
     internal var textColor = 0
     internal var backgroundColor = 0
     internal var iconTint = 0
-    internal var cornerRadius = 0f
-    internal var pressedCornerRadius = 0f
+    internal var cornerRadius = -1f
+    internal var pressedCornerRadius = -1f
     internal var strokeColor = 0
     internal var strokeWidth = 0
     internal var textType = TEXT_TYPE_PRECISE_LOCATION
@@ -185,13 +210,36 @@ constructor(
     private val openSessionRunnable = Runnable {
         val surfaceView = surfaceView ?: return@Runnable
         val delegate = remoteDelegate ?: return@Runnable
+        // The session must be opened for the display the surface is shown on, which isn't
+        // necessarily the default display or the display of the hosting activity.
+        val display =
+            checkNotNull(surfaceView.display) {
+                "LocationButton's surface has no display while attached"
+            }
 
-        delegate.openSession(requireActivity(), getDisplayId(), surfaceView)
+        delegate.openSession(requireActivity(), display.displayId, surfaceView)
+    }
+
+    // A window that moves to another display is laid out again, with or without a configuration
+    // change, so each layout checks the display.
+    private val globalLayoutListener = ViewTreeObserver.OnGlobalLayoutListener {
+        // A layout pass still calls a listener that was removed during the pass, so this can run
+        // right after the button is detached.
+        if (!isAttachedToWindow) {
+            return@OnGlobalLayoutListener
+        }
+        if (isDisplayChanged()) {
+            closeSession()
+            if (findActivityOrNull() != null) {
+                openSession()
+            }
+        }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (isRemoteButtonSupported) {
+            viewTreeObserver.addOnGlobalLayoutListener(globalLayoutListener)
             openSession()
         } else {
             registerForPermissionResult()
@@ -200,6 +248,9 @@ constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        if (isRemoteButtonSupported) {
+            viewTreeObserver.removeOnGlobalLayoutListener(globalLayoutListener)
+        }
         removeCallbacks(openSessionRunnable)
         closeSession()
         activityResultLauncher?.unregister()
@@ -355,9 +406,9 @@ constructor(
                 iconTint = a.getColor(R.styleable.LocationButton_iconTint, textColor)
                 strokeColor = a.getColor(R.styleable.LocationButton_strokeColor, 0)
                 strokeWidth = a.getDimensionPixelSize(R.styleable.LocationButton_strokeWidth, 0)
-                cornerRadius = a.getDimension(R.styleable.LocationButton_cornerRadius, 0f)
+                cornerRadius = a.getDimension(R.styleable.LocationButton_cornerRadius, -1f)
                 pressedCornerRadius =
-                    a.getDimension(R.styleable.LocationButton_pressedCornerRadius, 0f)
+                    a.getDimension(R.styleable.LocationButton_pressedCornerRadius, -1f)
                 textType =
                     a.getInt(
                         R.styleable.LocationButton_locationButtonTextType,
@@ -385,11 +436,15 @@ constructor(
             maxLines = maxLines,
             textAllCaps = textAllCaps,
             includeFontPadding = includeFontPadding,
+            locales = locales,
         )
     }
 
     /**
      * Controls the composition order of the underlying SurfaceView.
+     *
+     * This only applies on [Build.VERSION_CODES.CINNAMON_BUN] and later. On older platforms, where
+     * the library falls back to a local button, this call is a safe no-op.
      *
      * By default, this is set on Top in Z-order, as this button is a secure system component.
      * * For developers migrating from legacy SurfaceView APIs:
@@ -461,9 +516,20 @@ constructor(
 
     override fun onConfigurationChanged(newConfig: Configuration?) {
         super.onConfigurationChanged(newConfig)
-        if (newConfig != null) {
+        // After a move to another display, the next layout opens a new session, so the session
+        // for the previous display isn't updated.
+        if (newConfig != null && !isDisplayChanged()) {
             remoteDelegate?.changeConfiguration(newConfig)
         }
+    }
+
+    /** Whether the session was opened for a display other than the one this button is on now. */
+    private fun isDisplayChanged(): Boolean {
+        val sessionDisplayId = remoteDelegate?.getSessionDisplayId() ?: Display.INVALID_DISPLAY
+        val currentDisplayId = surfaceView?.display?.displayId ?: Display.INVALID_DISPLAY
+        return sessionDisplayId != Display.INVALID_DISPLAY &&
+            currentDisplayId != Display.INVALID_DISPLAY &&
+            currentDisplayId != sessionDisplayId
     }
 
     /**
@@ -554,15 +620,6 @@ constructor(
         requestLayout()
     }
 
-    private fun getDisplayId(): Int {
-        val displayManager = context.getSystemService(DisplayManager::class.java)
-        return displayManager?.displays?.firstOrNull()?.displayId
-            ?: run {
-                Log.w(LOG_TAG, "Display is null, defaulting to ID 0")
-                0
-            }
-    }
-
     private fun requireActivity(): Activity =
         checkNotNull(findActivityOrNull()) {
             "LocationButton must be hosted within an Activity context"
@@ -644,19 +701,28 @@ constructor(
     }
 
     internal val safePaddingLeft: Int
-        get() = paddingLeft.coerceAtMost(maxPaddingPx)
+        get() = getSafePadding(paddingLeft)
 
     internal val safePaddingTop: Int
-        get() = paddingTop.coerceAtMost(maxPaddingPx)
+        get() = getSafePadding(paddingTop)
 
     internal val safePaddingRight: Int
-        get() = paddingRight.coerceAtMost(maxPaddingPx)
+        get() = getSafePadding(paddingRight)
 
     internal val safePaddingBottom: Int
-        get() = paddingBottom.coerceAtMost(maxPaddingPx)
+        get() = getSafePadding(paddingBottom)
+
+    private fun getSafePadding(padding: Int): Int {
+        val maxPadding = maxPaddingPx
+        val minPadding = minPaddingPx
+        return padding.coerceIn(minPadding, maxPadding)
+    }
 
     private val maxPaddingPx: Int
         get() = (MAX_PADDING_DP * resources.displayMetrics.density).toInt()
+
+    private val minPaddingPx: Int
+        get() = (MIN_PADDING_DP * resources.displayMetrics.density).toInt()
 
     private val maxHeightPx: Int
         get() = (MAX_HEIGHT_DP * resources.displayMetrics.density).toInt()
@@ -686,12 +752,12 @@ constructor(
     }
 
     public companion object {
-        private const val LOG_TAG = "LocationButton"
         private const val DEBUG = false
 
         // Equivalent to android.view.WindowManagerPolicyConstants.APPLICATION_PANEL_SUBLAYER
         internal const val DEFAULT_COMPOSITION_ORDER = 1
         private const val MAX_PADDING_DP = 8
+        private const val MIN_PADDING_DP = 4
         private const val MAX_HEIGHT_DP = 136
 
         public const val TEXT_TYPE_NONE: Int = LocationButtonSession.TEXT_TYPE_NONE

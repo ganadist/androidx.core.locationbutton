@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:android="http://schemas.android.com/apk/res/android" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string msgid="1377333689776099558" name="location_button_near_my_precise_location">"Vicino alla mia posizione esatta"</string>
     <string msgid="156923413620474751" name="location_button_near_your_precise_location">"Vicino alla tua posizione esatta"</string>
     <string msgid="5241783482235223479" name="location_button_precise_location">"Posizione esatta"</string>
