@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr format="reference" name="locationButtonStyle"/>
+    <string name="location_button_near_my_precise_location">Near my precise location</string>
+    <string name="location_button_near_your_precise_location">Near your precise location</string>
+    <string name="location_button_precise_location">Precise location</string>
+    <string name="location_button_share_precise_location">Share precise location</string>
+    <string name="location_button_use_precise_location">Use precise location</string>
+    <style name="Widget.AndroidXCore.LocationButton" parent="Widget.AppCompat.Button">
+        <item name="backgroundColor">?colorPrimary</item>
+        <item name="android:textColor">?android:textColorPrimary</item>
+        <item name="iconTint">?android:textColorPrimary</item>
+        <item name="cornerRadius">8dp</item>
+        <item name="pressedCornerRadius">0dp</item>
+        <item name="locationButtonTextType">precise_location</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:background">@null</item>
+        <item name="android:ellipsize">none</item>
+    </style>
+    <declare-styleable name="LocationButton">
+        
+        <attr format="color" name="iconTint"/>
+        <attr name="android:textColor"/>
+        <attr name="android:maxLines"/>
+        <attr name="android:textAllCaps"/>
+        <attr name="android:includeFontPadding"/>
+        <attr name="android:background"/>
+        <attr name="android:ellipsize"/>
+        <attr name="android:stateListAnimator"/>
+
+        
+        <attr format="color" name="backgroundColor"/>
+        <attr format="color" name="strokeColor"/>
+        <attr format="dimension" name="strokeWidth"/>
+        <attr format="dimension" name="cornerRadius"/>
+        <attr format="dimension" name="pressedCornerRadius"/>
+
+        <attr format="enum" name="locationButtonTextType">
+            <enum name="none" value="0"/>
+            <enum name="precise_location" value="1"/>
+            <enum name="use_precise_location" value="2"/>
+            <enum name="share_precise_location" value="3"/>
+            <enum name="near_my_precise_location" value="4"/>
+            <enum name="near_your_precise_location" value="5"/>
+        </attr>
+    </declare-styleable>
+</resources>

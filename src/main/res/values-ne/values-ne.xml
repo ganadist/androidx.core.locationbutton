@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string msgid="1377333689776099558" name="location_button_near_my_precise_location">"मेरो सटीक लोकेसन नजिकै"</string>
+    <string msgid="156923413620474751" name="location_button_near_your_precise_location">"तपाईंको सटीक लोकेसन नजिकै"</string>
+    <string msgid="5241783482235223479" name="location_button_precise_location">"सटीक लोकेसन"</string>
+    <string msgid="78203277332221590" name="location_button_share_precise_location">"सटीक लोकेसन सेयर गर्नुहोस्"</string>
+    <string msgid="5668502346176484768" name="location_button_use_precise_location">"सटीक लोकेसन प्रयोग गर्नुहोस्"</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string msgid="1377333689776099558" name="location_button_near_my_precise_location">"ମୋର ସଠିକ ଲୋକେସନ ପାଖରେ"</string>
+    <string msgid="156923413620474751" name="location_button_near_your_precise_location">"ଆପଣଙ୍କ ସଠିକ ଲୋକେସନ ପାଖରେ"</string>
+    <string msgid="5241783482235223479" name="location_button_precise_location">"ସଠିକ ଲୋକେସନ"</string>
+    <string msgid="78203277332221590" name="location_button_share_precise_location">"ସଠିକ ଲୋକେସନ ସେୟାର କରନ୍ତୁ"</string>
+    <string msgid="5668502346176484768" name="location_button_use_precise_location">"ସଠିକ ଲୋକେସନ ବ୍ୟବହାର କରନ୍ତୁ"</string>
+</resources>
